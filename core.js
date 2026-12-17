@@ -30,9 +30,13 @@ export function validate(s){
  for(const [m,p] of Object.entries(s.slips)){
   check(valid(m+'-01')&&valid(p.date)&&[p.gross,p.net].every(v=>v===null||num(v)),'支給日と金額を確認してください')
  }
+ check(s.surname===undefined||typeof s.surname==='string'&&s.surname.length<=32)
+ check(s.columns===undefined||num(s.columns,1,40))
+ const imported=new Set()
  const ids=new Set()
  for(const x of s.shifts){
   check(valid(x.date)&&typeof x.id==='string'&&/^[a-f0-9-]{36}$/.test(x.id)&&!ids.has(x.id)&&typeof x.confirmed==='boolean'&&(!x.confirmed||x.actual))
+  if(x.source==='sheet'){check(!imported.has(x.date));imported.add(x.date)}
   ids.add(x.id);interval(x.plan);if(x.actual)interval(x.actual)
  }
  for(const actual of [false,true]){

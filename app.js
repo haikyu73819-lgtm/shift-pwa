@@ -1,6 +1,7 @@
 const $=s=>document.querySelector(s),names=['シフト','給与','年間集計','設定'],paths=['M4 5H20V21H4Z M8 3V7M16 3V7M4 10H20M8 15H11','M7 4L12 11L17 4M12 11V21M7 12H17M7 16H17','M4 20V13M12 20V4M20 20V9','M3 7H8M12 7H21M3 17H13M17 17H21M8 5H12V9H8ZM13 15H17V19H13Z']
 
 import {defaults,validate,jst,pad,offset,month,weekday,period,report,annual,raw,end} from './core.js'
+import {importer} from './import.js'
 import {holidays} from './holidays.js'
 const dialog=$('dialog'),media=matchMedia('(prefers-color-scheme:dark)'),reduce=matchMedia('(prefers-reduced-motion:reduce)')
 let db,s,tab=0,today=jst().slice(0,10),ym=today.slice(0,7),year=+ym.slice(0,4),basis=false,net=false,timer,busy=false
@@ -61,7 +62,7 @@ function calendar(r){
   const cls=(x?(xs.every(a=>end(a)<=now)?'done':'plan'):holidays.has(d)||!weekday(d)?'sun':'')+(d===today?' today':'')
   cells+=btn('day:'+d,i+(t?'<span>'+t.start+'<br>'+t.end+'</span>':'')+(xs.length>1?'<em>+'+(xs.length-1)+'</em>':''),cls)
  }
- return '<div class=split><b class=logo>こよみ</b>'+btn('today','今月','pill')+'</div>'+head(ym.slice(0,4)+'年 '+ +ym.slice(5)+'月')+
+ return '<div class=split><b class=logo>こよみ</b>'+'<div>'+btn('today','今月')+btn('scan','表を読み取る','pill')+'</div>'+'</div>'+head(ym.slice(0,4)+'年 '+ +ym.slice(5)+'月')+
  '<section class=summary data-do="tab:1"><div class=split><div><small>'+(s.cut===31?'今月':+ym.slice(5)+'月締め')+'の給与見込み　›</small>'+big(r.total)+'</div><div class=right><b>'+r.days+'日</b><br>'+hours(r.time)+'</div></div><div class=track><div style="width:'+(r.total?r.done/r.total*100:0)+'%"></div></div><div class="split sub"><span>勤務済み '+yen(r.done)+'</span>'+stamp(r.date)+' 支給</div></section>'+
  '<div class="split sub"><span>日付をタップして編集</span><span><i class=key></i>勤務済み<i class="key light"></i>予定</span></div>'+
  '<div class=cal>'+[...'月火水木金土日'].map(w=>'<small>'+w+'</small>').join('')+cells+'</div>'+
@@ -88,9 +89,9 @@ function settings(){
  btn('prefs','計算方法・休憩・支給日　›','entry')+
  row('計算単位',s.unit+'分')+row('締め日 ／ 翌月支給',(s.cut===31?'末':s.cut)+'日 ／ '+s.pay+'日')+
  btn('rate','時給の適用履歴　›','entry')+s.rates.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(r=>row(r.date==='1900-01-01'?'初期時給':r.date+'〜',yen(r.value))).join('')+
- '</section><section><h2>勤務テンプレート</h2><small>シフトの編集画面で追加できます。</small>'+s.templates.map((t,i)=>row(range(t)+' ・ 休憩'+t.rest+'分',btn('remove:'+i,'削除'))).join('')+'</section>'+
+ '</section><section><h2>シフト表</h2>'+btn('surname','名字の登録・変更　›','entry')+'</section><section><h2>勤務テンプレート</h2><small>シフトの編集画面で追加できます。</small>'+s.templates.map((t,i)=>row(range(t)+' ・ 休憩'+t.rest+'分',btn('remove:'+i,'削除'))).join('')+'</section>'+
  '<section><h2>外観</h2><div class=switch>'+['auto','light','dark'].map((v,i)=>btn('theme:'+v,['端末に合わせる','ライト','ダーク'][i],v===s.theme?'on':'')).join('')+'</div></section>'+
- '<section><h2>バックアップ</h2><p class=sub>データはこの端末内だけに保存されます。機種変更やアプリ削除の前に書き出してください。ファイルは暗号化されません。</p>'+btn('export','バックアップを書き出す','solid full')+btn('restore','ファイルから復元','full pill')+'<input hidden type=file id=file accept=".json,application/json"></section><footer>こよみ 1.0 ・ '+('serviceWorker' in navigator&&navigator.serviceWorker.controller?'オフライン準備済み':'オンラインで初期設定してください')+'</footer>'
+ '<section><h2>バックアップ</h2><p class=sub>データはこの端末内だけに保存されます。機種変更やアプリ削除の前に書き出してください。ファイルは暗号化されません。</p>'+btn('export','バックアップを書き出す','solid full')+btn('restore','ファイルから復元','full pill')+'<input hidden type=file id=file accept=".json,application/json"></section><footer>こよみ 2.0 ・ '+('serviceWorker' in navigator&&navigator.serviceWorker.controller?'オフライン準備済み':'オンラインで初期設定してください')+'</footer>'
 }
 function render(top=true){
  theme()
@@ -129,7 +130,7 @@ function edit(date,x){
  '<h3>予定</h3><div class=chips>'+s.templates.map((t,i)=>btn('use:'+i,range(t)+' / '+t.rest+'分','pill')).join('')+'</div>'+times('p',t)+
  '<label><input type=checkbox name=template> この予定をテンプレートに保存</label><hr><label><input type=checkbox name=actual '+(x?.actual?'checked':'')+'> 勤務実績を入力</label><fieldset '+(x?.actual?'':'disabled hidden')+'>'+times('a',x?.actual||t)+'<label><input type=checkbox name=confirmed '+(x?.confirmed?'checked':'')+'> 実績を確認済みにする</label><p id=delta></p></fieldset>'+
  (x?btn('delete:'+x.id,'このシフトを削除','danger full'):''),async f=>{
-  const item={id:x?.id||crypto.randomUUID(),date:f.date,plan:read(f,'p'),actual:f.actual?read(f,'a'):null,confirmed:!!f.confirmed}
+  const item={source:x?.source==='sheet'&&x.date===f.date?'sheet':'manual',id:x?.id||crypto.randomUUID(),date:f.date,plan:read(f,'p'),actual:f.actual?read(f,'a'):null,confirmed:!!f.confirmed}
   if(x?.actual&&!f.actual&&!confirm('保存済みの実績を消して予定に戻しますか？'))return
   const previous=ym
   try{
@@ -190,6 +191,11 @@ document.addEventListener('click',async e=>{
   if(tab===2)year=Math.max(1901,Math.min(9997,year+n))
   else{const m=month(ym,n);if(m>='1901'&&m<'9998')ym=m}
   render();break}
+ case 'scan':importer({s,ym,popup,save,finish:(m,rows)=>{
+   ym=m;render(false)
+   if(!reduce.matches)rows.forEach(({date},i)=>document.querySelector('[data-do="day:'+date+'"]')?.animate([{transform:'scale(.8)',opacity:.3},{transform:'scale(1)',opacity:1}],{duration:310,delay:i*46,fill:'backwards'}))
+  }});break
+ case 'surname':popup('読み取り設定','<label>名字<input name=surname maxlength=32 autocomplete=off></label><p class=sub>名字が一意に一致した列を選択します。空欄で手動選択に戻ります。</p>',f=>save(d=>{d.surname=f.surname.trim()}));$('form').elements.surname.value=s.surname||'';break
  case 'today':ym=today.slice(0,7);render();break
  case 'day':{
   const xs=at(v)
