@@ -148,3 +148,14 @@ summary{padding:14px 0;color:var(--a);cursor:pointer}
 .tag{color:var(--a);font-weight:600}.warn .tag{color:var(--gold)}.warn{border-color:var(--gold)}
 .confirm{line-height:1.8;font-size:13px}.importer [role=alert]:not(:empty){position:sticky;bottom:50px;background:var(--card);padding:8px}
 @media(max-width:365px){.adjust button{padding:0 3px}.scanrow{padding:7px}}
+.syncLink{color:var(--mut);font-size:13px;background:var(--card);border:1px solid var(--line)}
+.syncInfo,.syncItem{background:var(--bg);margin:10px 0;padding:12px 14px;font-size:13px;overflow-wrap:anywhere;line-height:1.6}
+.syncItem label{margin:0 0 6px;color:var(--a);font-weight:700}
+.sync header{position:sticky;top:0;background:var(--card);z-index:1}
+.sync button:disabled{opacity:.55}
+.sync details{margin-top:12px}
+#syncMessage:not(:empty){position:sticky;bottom:0;padding:12px;color:var(--a);background:var(--b);border-radius:12px;font-size:13px;overflow-wrap:anywhere}
+#syncMessage:empty{display:none}
+.sync .setupGuide{font-size:13px}
+.sync .setupGuide code{display:block;padding:10px;background:var(--bg);border-radius:12px;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+.sync a{color:var(--a)}.sync summary{font-size:13px;color:var(--a)}

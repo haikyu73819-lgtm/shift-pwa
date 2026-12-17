@@ -1,6 +1,7 @@
 const $=s=>document.querySelector(s),names=['シフト','給与','年間集計','設定'],paths=['M4 5H20V21H4Z M8 3V7M16 3V7M4 10H20M8 15H11','M7 4L12 11L17 4M12 11V21M7 12H17M7 16H17','M4 20V13M12 20V4M20 20V9','M3 7H8M12 7H21M3 17H13M17 17H21M8 5H12V9H8ZM13 15H17V19H13Z']
 
 import {defaults,validate,jst,pad,offset,month,weekday,period,report,annual,raw,end} from './core.js'
+import {openSync,status as syncStatus} from './connect.js'
 import {importer} from './import.js'
 import {holidays} from './holidays.js'
 const dialog=$('dialog'),media=matchMedia('(prefers-color-scheme:dark)'),reduce=matchMedia('(prefers-reduced-motion:reduce)')
@@ -66,7 +67,7 @@ function calendar(r){
  '<section class=summary data-do="tab:1"><div class=split><div><small>'+(s.cut===31?'今月':+ym.slice(5)+'月締め')+'の給与見込み　›</small>'+big(r.total)+'</div><div class=right><b>'+r.days+'日</b><br>'+hours(r.time)+'</div></div><div class=track><div style="width:'+(r.total?r.done/r.total*100:0)+'%"></div></div><div class="split sub"><span>勤務済み '+yen(r.done)+'</span>'+stamp(r.date)+' 支給</div></section>'+
  '<div class="split sub"><span>日付をタップして編集</span><span><i class=key></i>勤務済み<i class="key light"></i>予定</span></div>'+
  '<div class=cal>'+[...'月火水木金土日'].map(w=>'<small>'+w+'</small>').join('')+cells+'</div>'+
- '<div class=split><div><small>次の勤務</small><br>'+(next?btn('day:'+next.date,stamp(next.date)+' '+range(next.plan),'plain'):'予定なし')+'</div>'+btn('add:'+(ym===today.slice(0,7)?today:ym+'-01'),'＋ シフト','solid')+'</div>'
+ '<div class=split><div><small>次の勤務</small><br>'+(next?btn('day:'+next.date,stamp(next.date)+' '+range(next.plan),'plain'):'予定なし')+'</div>'+btn('add:'+(ym===today.slice(0,7)?today:ym+'-01'),'＋ シフト','solid')+'</div>'+btn('sync','Google カレンダー　・　'+syncStatus(s.shifts,ym)+'　›','full syncLink')
 }
 function salary(r){
  const ratio=r.total?r.done/r.total:0
@@ -91,7 +92,8 @@ function settings(){
  btn('rate','時給の適用履歴　›','entry')+s.rates.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(r=>row(r.date==='1900-01-01'?'初期時給':r.date+'〜',yen(r.value))).join('')+
  '</section><section><h2>シフト表</h2>'+btn('surname','名字の登録・変更　›','entry')+'</section><section><h2>勤務テンプレート</h2><small>シフトの編集画面で追加できます。</small>'+s.templates.map((t,i)=>row(range(t)+' ・ 休憩'+t.rest+'分',btn('remove:'+i,'削除'))).join('')+'</section>'+
  '<section><h2>外観</h2><div class=switch>'+['auto','light','dark'].map((v,i)=>btn('theme:'+v,['端末に合わせる','ライト','ダーク'][i],v===s.theme?'on':'')).join('')+'</div></section>'+
- '<section><h2>バックアップ</h2><p class=sub>データはこの端末内だけに保存されます。機種変更やアプリ削除の前に書き出してください。ファイルは暗号化されません。</p>'+btn('export','バックアップを書き出す','solid full')+btn('restore','ファイルから復元','full pill')+'<input hidden type=file id=file accept=".json,application/json"></section><footer>こよみ 2.0 ・ '+('serviceWorker' in navigator&&navigator.serviceWorker.controller?'オフライン準備済み':'オンラインで初期設定してください')+'</footer>'
+ '<section><h2>カレンダー連携</h2>'+row('Google カレンダー',syncStatus(s.shifts,ym))+btn('sync','同期・連携設定　›','entry')+'</section>'+
+ '<section><h2>バックアップ</h2><p class=sub>同期した予定はGoogleにも保存されます。連携設定はバックアップに含まれません。機種変更やアプリ削除の前に書き出してください。ファイルは暗号化されません。</p>'+btn('export','バックアップを書き出す','solid full')+btn('restore','ファイルから復元','full pill')+'<input hidden type=file id=file accept=".json,application/json"></section><footer>こよみ 3.0 ・ '+('serviceWorker' in navigator&&navigator.serviceWorker.controller?'オフライン準備済み':'オンラインで初期設定してください')+'</footer>'
 }
 function render(top=true){
  theme()
@@ -191,6 +193,11 @@ document.addEventListener('click',async e=>{
   if(tab===2)year=Math.max(1901,Math.min(9997,year+n))
   else{const m=month(ym,n);if(m>='1901'&&m<'9998')ym=m}
   render();break}
+ case 'sync':openSync({shifts:s.shifts,month:ym,popup,render,isCurrent:()=>new Promise(resolve=>{
+   const q=db.transaction('state').objectStore('state').get('main')
+   q.onsuccess=()=>resolve((q.result?.revision??0)===s.revision)
+   q.onerror=()=>resolve(false)
+  })});break
  case 'scan':importer({s,ym,popup,save,finish:(m,rows)=>{
    ym=m;render(false)
    if(!reduce.matches)rows.forEach(({date},i)=>document.querySelector('[data-do="day:'+date+'"]')?.animate([{transform:'scale(.8)',opacity:.3},{transform:'scale(1)',opacity:1}],{duration:310,delay:i*46,fill:'backwards'}))

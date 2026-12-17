@@ -22,13 +22,13 @@ iPhone向けのシフト管理・給与試算PWA。藍色の月曜始まりカ�
 
 ## 保存と配信
 
-端末のIndexedDBに保存します。サイトデータ消去、機種変更などで消失する可能性があります。GitHub Pagesは静的ファイルだけを配信し、勤務情報の送信や外部解析はありません。同じGitHub Pagesドメインの別アプリとはブラウザのオリジンを共有するため、信頼できるコードだけを同一ドメインで配信してください。
+端末のIndexedDBに保存します。サイトデータ消去、機種変更などで消失する可能性があります。GitHub Pagesは静的ファイルだけを配信し、通常の勤務管理は端末内で完結します。任意のGoogle連携を使うと、認証時にGoogleの認証用スクリプトが読み込まれ、同期時には予定の日時・タイトル・識別子をGoogleに送ります。同じGitHub Pagesドメインの別アプリとはブラウザのオリジンを共有するため、信頼できるコードだけを同一ドメインで配信してください。
 
-Phase 2では写真取り込みに対応しました。Googleカレンダー、家計管理との同期は含みません。
+Phase 3はGoogleカレンダーへの一方向同期に対応。家計管理との連携は含みません。
 
 ## 開発
 
-依存パッケージとビルドは不要です。Node.js 22.7以降で `node --test *.test.mjs` を実行できます。ローカルでは `python -m http.server 8000 --bind 127.0.0.1` などで配信し、localhostにアクセスしてください。配信ファイルの変更時にはsw.jsのキャッシュ名も更新します。GitHub Pagesはmainのルートを配信します。
+依存パッケージとビルドは不要です。Node.js 22.7以降で `node --test core.test.mjs changes.test.mjs calendar.test.mjs` を実行できます。ローカルでは `python -m http.server 8000 --bind 127.0.0.1` などで配信し、localhostにアクセスしてください。配信ファイルの変更時にはsw.jsのキャッシュ名も更新します。GitHub Pagesはmainのルートを配信します。
 
 ## 写真から取り込む
 
@@ -47,3 +47,31 @@ Phase 2では写真取り込みに対応しました。Googleカレンダー、�
 
 - [Tesseract.js 6.0.1](https://github.com/naptha/tesseract.js) と [Tesseract.js-core 6.0.0](https://github.com/naptha/tesseract.js-core) — Apache-2.0。ライセンスとバンドル内の告知は vendor 内に収録。
 - [日本語学習データ](https://github.com/tesseract-ocr/tessdata_fast) — Tesseract OCR の整数モデル。@tesseract.js-data/jpn 1.0.0 の 4.0.0_best_int から学習データを同梱。モデルの Apache-2.0 ライセンスは vendor/LICENSE を参照。
+
+## Googleカレンダーとシンプルカレンダーの初期設定
+
+### Google側（初回のみ）
+
+1. [Google Cloud](https://console.cloud.google.com/projectcreate) で個人用のプロジェクトを作成。対象プロジェクトを選択して [Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com) を有効にします。
+2. [Google Auth Platform](https://console.cloud.google.com/auth/overview) でアプリ名と連絡用メールを設定します。個人用Googleアカウントの場合は対象を「外部」にし、テスト公開のまま「対象」→「テストユーザー」に自分のGoogleアカウントを追加します。
+3. [データアクセス](https://console.cloud.google.com/auth/scopes) からスコープを追加します。必要な権限は `https://www.googleapis.com/auth/calendar.app.created` だけです。アプリが作ったサブカレンダーとその予定を扱います。
+4. [クライアント](https://console.cloud.google.com/auth/clients) →「クライアントを作成」→「ウェブ アプリケーション」。承認済みのJavaScript生成元に `https://haikyu73819-lgtm.github.io` を追加します。末尾にスラッシュや /shift-pwa/ は付けません。ポップアップ方式なのでリダイレクトURIとAPIキーは不要です。
+5. 発行されたウェブ用クライアントIDをコピーします。クライアントシークレット・パスワード・認証コードはこよみに入力しないでください。
+
+### こよみ側
+
+- ホーム画面のこよみで「設定 → カレンダー連携 → 同期・連携設定 → クライアントIDを設定」を開きます。IDと予定タイトルを保存したら、「Google認証を準備」→「Googleに接続」で上記のアカウントを選んで許可します。ポップアップが表示できる環境で操作してください。
+- 初回に「バイト」を新規作成します。作成後に通信が切れた場合や端末を変えた場合は、先にGoogleカレンダーのウェブ版で作成状況を確認します。既にあれば「設定 → マイカレンダーの設定 → バイト → カレンダーの統合」にあるカレンダーIDを連携設定に入力します。専用カレンダーの説明欄は照合に使うため変更しないでください。
+- シフト画面の下部からも同期できます。対象月を選び「同期内容を確認」→「選択した予定を反映」。差分は勤務日基準です。変更や取り消し、修正版の取り込み後も同じ操作をしてください。削除は個別選択と確認が必要です。Google上で独自に編集したこよみの予定は、次回の照合で変更候補になります。Googleから勤務情報を取り込む機能はありません。
+- こよみの予定を他人に転送したり、ゲストを追加したり、繰り返しに変えたりしないでください。専用カレンダーに別途登録した手動予定は対象外です。旧アプリやICSから移した予定は自動で照合できないため、二重表示の場合は旧カレンダーを非表示にしてください。
+- 同期済みは最後の照合時との比較です。バックグラウンド同期はありません。通信が切れたら「同期内容を確認」で再照合します。Google側での編集競合は再確認が必要です。認証期限が切れたら再接続します。認証終了はこの画面の一時トークンを破棄し、既存の予定は残します。Google側の許可は[Googleアカウント](https://myaccount.google.com/connections)で解除できます。
+- 端末の連携設定・同期状態はバックアップ対象外です。機種変更時は先に勤務データを復元し、同じクライアントIDと専用カレンダーIDを設定してください。バックアップにない過去の勤務は削除候補になり得るため要確認です。
+
+### iPhoneでの確認
+
+1. 設定 → アプリ → カレンダー → カレンダーアカウントで同じGoogleアカウントのカレンダーをオンにします。未登録なら「アカウントを追加」からGoogleを選びます。
+2. 標準カレンダーの下部「カレンダー」で「バイト」を選択します。表示されない場合はGoogleの[同期するカレンダーの選択](https://calendar.google.com/calendar/syncselect)を確認します。
+3. シンプルカレンダーの設定 →「カレンダーの表示オンオフ」で「バイト」をオンにします。アプリを開いて同期を待ち、既存ウィジェットで同じ勤務を確認します。iOSの更新間隔により反映に時間差があります。
+4. 表示されなければGoogleウェブ版 → iPhone標準 → シンプルカレンダー → ウィジェットの順に確認します。認証できない場合は月ごとのICS書き出しも選べます。ICSは一度限りのコピーなので変更・削除には追従しません。
+
+[Google認証の公式手順](https://developers.google.com/workspace/guides/configure-oauth-consent) ・ [権限の仕様](https://developers.google.com/workspace/calendar/api/auth) ・ [シンプルカレンダー公式](https://simpleapps-calendar-ios.komorebi-studio.com/hc/ja/articles/900004675346) ・ [ウィジェットの設定](https://simpleapps-calendar-ios.komorebi-studio.com/hc/ja/articles/17221667616025)
