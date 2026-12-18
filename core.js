@@ -32,6 +32,13 @@ export function validate(s){
  }
  check(s.surname===undefined||typeof s.surname==='string'&&s.surname.length<=32)
  check(s.columns===undefined||num(s.columns,1,40))
+ if(s.payLog!==undefined){
+  check(s.payLog&&typeof s.payLog==='object'&&!Array.isArray(s.payLog))
+  for(const [m,v] of Object.entries(s.payLog)){
+   check(valid(m+'-01')&&num(v.revision,1)&&typeof v.signature==='string'&&typeof v.updatedAt==='string'&&Number.isFinite(Date.parse(v.updatedAt)))
+   if(v.sent)check(num(v.sent.revision,1)&&typeof v.sent.at==='string'&&Number.isFinite(Date.parse(v.sent.at)))
+  }
+ }
  const imported=new Set()
  const ids=new Set()
  for(const x of s.shifts){

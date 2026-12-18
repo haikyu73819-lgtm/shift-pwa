@@ -1,6 +1,7 @@
 const $=s=>document.querySelector(s),names=['シフト','給与','年間集計','設定'],paths=['M4 5H20V21H4Z M8 3V7M16 3V7M4 10H20M8 15H11','M7 4L12 11L17 4M12 11V21M7 12H17M7 16H17','M4 20V13M12 20V4M20 20V9','M3 7H8M12 7H21M3 17H13M17 17H21M8 5H12V9H8ZM13 15H17V19H13Z']
 
 import {defaults,validate,jst,pad,offset,month,weekday,period,report,annual,raw,end} from './core.js'
+import {track,payrollPanel,download} from './payroll.js'
 import {openSync,status as syncStatus} from './connect.js'
 import {importer} from './import.js'
 import {holidays} from './holidays.js'
@@ -37,13 +38,18 @@ function openDB(){
    r.onsuccess=()=>resolve(validate(r.result??defaults()));r.onerror=()=>reject(r.error)}
  })
 }
-async function save(change,msg='保存しました'){
+async function save(change,msg='保存しました',restoring=false){
  const draft=structuredClone(s)
  const next=validate(change(draft)??draft)
+ track(s,next,restoring)
  next.revision=s.revision+1
  await new Promise((resolve,reject)=>{
   const tx=db.transaction('state','readwrite'),store=tx.objectStore('state'),r=store.get('main')
-  r.onsuccess=()=>{if((r.result?.revision??0)!==s.revision)tx.abort();else store.put(next,'main')}
+  r.onsuccess=()=>{if((r.result?.revision??0)!==s.revision)tx.abort();else {
+   if(r.result&&!r.result.phase4Backup)store.put(r.result,'beforePhase4')
+   if(r.result&&restoring)store.put(r.result,'beforeRestore')
+   next.phase4Backup=true;store.put(next,'main')
+  }}
   tx.oncomplete=resolve
   tx.onabort=()=>reject(Error('保存できません。別画面の変更や空き容量を確認し、再読み込みしてください。'))
  })
@@ -75,7 +81,7 @@ function salary(r){
  row('今後の予定分',yen(r.left))+row('予定のみで計算',yen(r.plan))+row('実績による増減',diff(r.total-r.plan)+' ・ '+(r.time-r.plannedTime)+'分')+row('勤務済みの時間',hours(r.worked))+row('月間実働（予定含む）',r.days+'日 ・ '+hours(r.time))+row('給与計算対象',hours(r.paidTime))+
  '<p class=sub>終了時刻を過ぎると勤務済みになります。実績未入力は予定で試算。円未満は表示時に四捨五入します。</p></section><section>'+
  row('支給日',r.date.slice(0,4)+'年'+stamp(r.date))+(+r.date.slice(0,4)>2027||+r.date.slice(0,4)<2000?'<p>祝日データの範囲外です。支給日をご確認ください。</p>':'')+
- row('確定支給額',yen(r.gross))+row('手取り額',yen(r.net))+btn('slip:'+ym,'給与明細を登録・修正','full pill')+'</section>'+
+ row('確定支給額',yen(r.gross))+row('手取り額',yen(r.net))+btn('slip:'+ym,'給与明細を登録・修正','full pill')+btn('payExport','資金予定ノートへ連携','full solid')+'</section>'+
  '<h2>勤務の内訳</h2>'+r.rows.sort((a,b)=>a.date.localeCompare(b.date)).map(x=>btn('edit:'+x.id,stamp(x.date)+'　'+range(x.actual||x.plan)+'　'+(x.confirmed?'確認済':x.actual?'実績':'予定'),'entry')).join('')+(!r.days?'<small>この期間のシフトはありません。</small>':'')
 }
 function yearly(){
@@ -93,7 +99,8 @@ function settings(){
  '</section><section><h2>シフト表</h2>'+btn('surname','名字の登録・変更　›','entry')+'</section><section><h2>勤務テンプレート</h2><small>シフトの編集画面で追加できます。</small>'+s.templates.map((t,i)=>row(range(t)+' ・ 休憩'+t.rest+'分',btn('remove:'+i,'削除'))).join('')+'</section>'+
  '<section><h2>外観</h2><div class=switch>'+['auto','light','dark'].map((v,i)=>btn('theme:'+v,['端末に合わせる','ライト','ダーク'][i],v===s.theme?'on':'')).join('')+'</div></section>'+
  '<section><h2>カレンダー連携</h2>'+row('Google カレンダー',syncStatus(s.shifts,ym))+btn('sync','同期・連携設定　›','entry')+'</section>'+
- '<section><h2>バックアップ</h2><p class=sub>同期した予定はGoogleにも保存されます。連携設定はバックアップに含まれません。機種変更やアプリ削除の前に書き出してください。ファイルは暗号化されません。</p>'+btn('export','バックアップを書き出す','solid full')+btn('restore','ファイルから復元','full pill')+'<input hidden type=file id=file accept=".json,application/json"></section><footer>こよみ 3.0 ・ '+('serviceWorker' in navigator&&navigator.serviceWorker.controller?'オフライン準備済み':'オンラインで初期設定してください')+'</footer>'
+ '<section><h2>資金予定ノート</h2>'+btn('payExport','給与データ・書き出し履歴　›','entry')+'</section>'+
+ '<section><h2>バックアップ</h2><p class=sub>同期した予定はGoogleにも保存されます。連携設定はバックアップに含まれません。機種変更やアプリ削除の前に書き出してください。ファイルは暗号化されません。</p>'+btn('export','バックアップを書き出す','solid full')+btn('restore','ファイルから復元','full pill')+btn('snapshot:beforePhase4','更新前の控えを書き出す','full')+btn('snapshot:beforeRestore','復元直前の控えを書き出す','full')+'<input hidden type=file id=file accept=".json,application/json"></section><footer>こよみ 4.0 ・ '+('serviceWorker' in navigator&&navigator.serviceWorker.controller?'オフライン準備済み':'オンラインで初期設定してください')+'</footer>'
 }
 function render(top=true){
  theme()
@@ -174,7 +181,7 @@ function restore(){
   if(!file.files.length)return
   try{
    const data=validate(JSON.parse(await file.files[0].text()))
-   popup('復元の確認',row('現在のシフト',s.shifts.length+'件')+row('復元するシフト',data.shifts.length+'件')+row('明細',Object.keys(data.slips).length+'件')+'<p>現在の全データを置き換えます。先にバックアップしてください。</p>',()=>save(()=>data,'復元しました'),'置き換えて復元')
+   popup('復元の確認',row('現在のシフト',s.shifts.length+'件')+row('復元するシフト',data.shifts.length+'件')+row('明細',Object.keys(data.slips).length+'件')+'<p>現在の全データを置き換えます。先にバックアップしてください。</p>',()=>save(()=>data,'復元しました',true),'置き換えて復元')
   }catch{notice('復元できません。こよみのバックアップを確認してください。')}
   file.value=''
  }
@@ -193,6 +200,12 @@ document.addEventListener('click',async e=>{
   if(tab===2)year=Math.max(1901,Math.min(9997,year+n))
   else{const m=month(ym,n);if(m>='1901'&&m<'9998')ym=m}
   render();break}
+ case 'payExport':payrollPanel(s,ym,popup,save);break
+ case 'snapshot':{
+  const req=db.transaction('state').objectStore('state').get(v)
+  req.onsuccess=()=>req.result?download(JSON.stringify(req.result),'koyomi-'+v+'.json'):notice('まだ控えがありません')
+  break
+ }
  case 'sync':openSync({shifts:s.shifts,month:ym,popup,render,isCurrent:()=>new Promise(resolve=>{
    const q=db.transaction('state').objectStore('state').get('main')
    q.onsuccess=()=>resolve((q.result?.revision??0)===s.revision)
