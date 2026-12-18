@@ -4,6 +4,8 @@ import {defaults,validate,jst,pad,offset,month,weekday,period,report,annual,raw,
 import {track,payrollPanel,download} from './payroll.js'
 import {openSync,status as syncStatus} from './connect.js'
 import {importer} from './import.js'
+import {createCloud} from './cloud.js'
+import {outgoing} from './send.js'
 import {holidays} from './holidays.js'
 const dialog=$('dialog'),media=matchMedia('(prefers-color-scheme:dark)'),reduce=matchMedia('(prefers-reduced-motion:reduce)')
 let db,s,tab=0,today=jst().slice(0,10),ym=today.slice(0,7),year=+ym.slice(0,4),basis=false,net=false,timer,busy=false
@@ -38,7 +40,17 @@ function openDB(){
    r.onsuccess=()=>resolve(validate(r.result??defaults()));r.onerror=()=>reject(r.error)}
  })
 }
+const cloud=createCloud({
+ role:'sender',
+ plan:rows=>outgoing(s,rows),
+ backup:()=>new Promise((resolve,reject)=>{
+  const tx=db.transaction('state','readwrite'),store=tx.objectStore('state'),r=store.get('beforeCloud')
+  r.onsuccess=()=>{if(!r.result)store.put(s,'beforeCloud')}
+  tx.oncomplete=resolve;tx.onabort=()=>reject(Error('backup'))
+ })
+})
 async function save(change,msg='保存しました',restoring=false){
+ if(restoring)cloud.pause()
  const draft=structuredClone(s)
  const next=validate(change(draft)??draft)
  track(s,next,restoring)
@@ -53,7 +65,7 @@ async function save(change,msg='保存しました',restoring=false){
   tx.oncomplete=resolve
   tx.onabort=()=>reject(Error('保存できません。別画面の変更や空き容量を確認し、再読み込みしてください。'))
  })
- s=next;dialog.close();render(false);notice(msg)
+ s=next;cloud.schedule();dialog.close();render(false);notice(msg)
 }
 const sorted=()=>[...s.shifts].sort((a,b)=>(a.date+a.plan.start).localeCompare(b.date+b.plan.start))
 const at=d=>sorted().filter(x=>x.date===d)
@@ -99,8 +111,8 @@ function settings(){
  '</section><section><h2>シフト表</h2>'+btn('surname','名字の登録・変更　›','entry')+'</section><section><h2>勤務テンプレート</h2><small>シフトの編集画面で追加できます。</small>'+s.templates.map((t,i)=>row(range(t)+' ・ 休憩'+t.rest+'分',btn('remove:'+i,'削除'))).join('')+'</section>'+
  '<section><h2>外観</h2><div class=switch>'+['auto','light','dark'].map((v,i)=>btn('theme:'+v,['端末に合わせる','ライト','ダーク'][i],v===s.theme?'on':'')).join('')+'</div></section>'+
  '<section><h2>カレンダー連携</h2>'+row('Google カレンダー',syncStatus(s.shifts,ym))+btn('sync','同期・連携設定　›','entry')+'</section>'+
- '<section><h2>資金予定ノート</h2>'+btn('payExport','給与データ・書き出し履歴　›','entry')+'</section>'+
- '<section><h2>バックアップ</h2><p class=sub>同期した予定はGoogleにも保存されます。連携設定はバックアップに含まれません。機種変更やアプリ削除の前に書き出してください。ファイルは暗号化されません。</p>'+btn('export','バックアップを書き出す','solid full')+btn('restore','ファイルから復元','full pill')+btn('snapshot:beforePhase4','更新前の控えを書き出す','full')+btn('snapshot:beforeRestore','復元直前の控えを書き出す','full')+'<input hidden type=file id=file accept=".json,application/json"></section><footer>こよみ 4.0 ・ '+('serviceWorker' in navigator&&navigator.serviceWorker.controller?'オフライン準備済み':'オンラインで初期設定してください')+'</footer>'
+ '<section><h2>資金予定ノート</h2><pay-cloud></pay-cloud>'+btn('payExport','給与データ・書き出し履歴　›','entry')+'</section>'+
+ '<section><h2>バックアップ</h2><p class=sub>同期した予定はGoogleにも保存されます。連携設定はバックアップに含まれません。機種変更やアプリ削除の前に書き出してください。ファイルは暗号化されません。</p>'+btn('export','バックアップを書き出す','solid full')+btn('restore','ファイルから復元','full pill')+btn('snapshot:beforePhase4','更新前の控えを書き出す','full')+btn('snapshot:beforeCloud','自動連携前の控えを書き出す','full')+btn('snapshot:beforeRestore','復元直前の控えを書き出す','full')+'<input hidden type=file id=file accept=".json,application/json"></section><footer>こよみ 4.1 ・ '+('serviceWorker' in navigator&&navigator.serviceWorker.controller?'オフライン準備済み':'オンラインで初期設定してください')+'</footer>'
 }
 function render(top=true){
  theme()
@@ -247,7 +259,7 @@ document.addEventListener('click',async e=>{
  }catch(err){notice(err.message)}
 })
 try{
- s=await openDB();render()
+ s=await openDB();render();cloud.start()
  let last=jst()
  function refresh(){if(!dialog.open&&last!==jst()){const now=jst(),changed=today!==now.slice(0,10)||s.shifts.some(x=>[end(x),x.date+'T'+x.plan.start].some(v=>v>=last&&v<=now));last=now;today=now.slice(0,10);if(changed)render(false)}}
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});setInterval(refresh,30000)

@@ -21,7 +21,7 @@ export function track(previous,next,restore=false,now=new Date().toISOString()){
   const revision=Math.max(old?.revision||0,incoming?.revision||0)
   const changed=prior!==signature||restore
   log[m]={signature,revision:changed?revision+1:Math.max(1,revision),updatedAt:changed?now:old?.updatedAt||now,
-    sent:incoming?.sent||old?.sent||null,restored:restore||!!old?.restored}
+    sent:incoming?.sent||old?.sent||null,restored:restore||(!changed&&!!old?.restored)}
  }
  next.payLog=log
 }

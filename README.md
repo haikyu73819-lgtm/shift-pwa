@@ -81,3 +81,7 @@ Phase 3はGoogleカレンダーへの一方向同期に対応。
 4. 表示されなければGoogleウェブ版 → iPhone標準 → シンプルカレンダー → ウィジェットの順に確認します。認証できない場合は月ごとのICS書き出しも選べます。ICSは一度限りのコピーなので変更・削除には追従しません。
 
 [Google認証の公式手順](https://developers.google.com/workspace/guides/configure-oauth-consent) ・ [権限の仕様](https://developers.google.com/workspace/calendar/api/auth) ・ [シンプルカレンダー公式](https://simpleapps-calendar-ios.komorebi-studio.com/hc/ja/articles/900004675346) ・ [ウィジェットの設定](https://simpleapps-calendar-ios.komorebi-studio.com/hc/ja/articles/17221667616025)
+
+## Phase 4.1 給与の自動連携
+
+[Firebase の初期設定・連携手順と保護されるデータ](FIREBASE.md) を確認してください。初期状態は OFF です。給与JSONによる手動連携も引き続き使えます。
