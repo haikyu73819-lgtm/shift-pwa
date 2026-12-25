@@ -113,8 +113,9 @@ export function crop(img,pts,cols,days,col,row,W=160,H=36){
  for(let j=0;j<H;j++){
   const v=(row+(j+.5)/H)/days
   const [x0,y0]=point(pts,col/cols,v),[x1,y1]=point(pts,(col+1)/cols,v)
+  const inset=Math.min(.49,1/Math.max(1,x1-x0))
   for(let i=0;i<W;i++){
-   const u=row<0?(i+.5)/W:((i+.5)/W-.5)*1.25+.5,x=clamp(x0+(x1-x0)*u,0,w-1.01),y=clamp(shift+y0+(y1-y0)*u,0,h-1.01)
+   const u=row<0?(i+.5)/W:clamp(((i+.5)/W-.5)*1.25+.5,inset,1-inset),x=clamp(x0+(x1-x0)*u,0,w-1.01),y=clamp(shift+y0+(y1-y0)*u,0,h-1.01)
    const X=Math.floor(x),Y=Math.floor(y),p=Y*w+X,dx=x-X,dy=y-Y
    out[j*W+i]=(a[p]*(1-dx)+a[p+1]*dx)*(1-dy)+(a[p+w]*(1-dx)+a[p+w+1]*dx)*dy
   }

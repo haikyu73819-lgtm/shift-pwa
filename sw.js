@@ -1,4 +1,4 @@
-const cache='koyomi-shell-v41'
+const cache='koyomi-shell-v42'
 const files=['./','./index.html','./app.js','./cloud.js','./send.js','./payroll.js','./calendar.js','./connect.js','./import.js','./vision.js','./changes.js','./vendor/tesseract.min.js','./vendor/worker.min.js','./vendor/tesseract-core-lstm.wasm.js','./vendor/jpn.traineddata.gz','./style.css','./core.js','./holidays.js','./manifest.webmanifest','./icon180.png','./icon192.png','./icon512.png']
 self.addEventListener('install',e=>e.waitUntil(caches.open(cache).then(c=>c.addAll(files))))
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
